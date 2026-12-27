@@ -26,34 +26,27 @@ class SabkaVoteRepository(
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
     suspend fun fetchPages(): List<VotePage> = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url("$baseUrl/api/pages?limit=200")
-            .get()
-            .build()
+        val req = Request.Builder().url("$baseUrl/api/pages?limit=200").get().build()
         val json = executeJson(req)
         val arr = json.optJSONArray("pages") ?: JSONArray()
         List(arr.length()) { i -> parsePage(arr.getJSONObject(i)) }
     }
 
     suspend fun fetchStats(): PlatformStats = withContext(Dispatchers.IO) {
-        val req = Request.Builder()
-            .url("$baseUrl/api/stats")
-            .get()
-            .build()
+        val req = Request.Builder().url("$baseUrl/api/stats").get().build()
         parseStats(executeJson(req))
     }
 
     suspend fun fetchPageDetail(pageId: String): PageDetailResponse = withContext(Dispatchers.IO) {
         val safeId = URLEncoder.encode(pageId, "UTF-8")
-        val req = Request.Builder()
-            .url("$baseUrl/api/pages/$safeId")
-            .get()
-            .build()
+        val req = Request.Builder().url("$baseUrl/api/pages/$safeId").get().build()
         val json = executeJson(req)
         val page = parsePage(json.getJSONObject("page"))
         val arr = json.optJSONArray("spawnedPagesList") ?: JSONArray()
-        val spawned = List(arr.length()) { i -> parsePage(arr.getJSONObject(i)) }
-        PageDetailResponse(page = page, spawnedPagesList = spawned)
+        PageDetailResponse(
+            page = page,
+            spawnedPagesList = List(arr.length()) { i -> parsePage(arr.getJSONObject(i)) },
+        )
     }
 
     suspend fun fetchMyState(idToken: String): MeStateResponse = withContext(Dispatchers.IO) {
@@ -101,6 +94,12 @@ class SabkaVoteRepository(
     suspend fun createPage(
         title: String,
         handle: String,
+        age: Int,
+        city: String,
+        hometown: String,
+        jobRole: String,
+        company: String,
+        photoKey: String,
         description: String,
         category: String,
         avatarColor: String,
@@ -109,6 +108,12 @@ class SabkaVoteRepository(
         val body = JSONObject()
             .put("title", title)
             .put("handle", handle)
+            .put("age", age)
+            .put("city", city)
+            .put("hometown", hometown)
+            .put("jobRole", jobRole)
+            .put("company", company)
+            .put("photoKey", photoKey)
             .put("description", description)
             .put("category", category)
             .put("avatarColor", avatarColor)
@@ -125,6 +130,12 @@ class SabkaVoteRepository(
     suspend fun updatePage(
         pageId: String,
         title: String,
+        age: Int,
+        city: String,
+        hometown: String,
+        jobRole: String,
+        company: String,
+        photoKey: String,
         description: String,
         category: String,
         avatarColor: String,
@@ -133,6 +144,12 @@ class SabkaVoteRepository(
         val safeId = URLEncoder.encode(pageId, "UTF-8")
         val body = JSONObject()
             .put("title", title)
+            .put("age", age)
+            .put("city", city)
+            .put("hometown", hometown)
+            .put("jobRole", jobRole)
+            .put("company", company)
+            .put("photoKey", photoKey)
             .put("description", description)
             .put("category", category)
             .put("avatarColor", avatarColor)
@@ -180,9 +197,17 @@ class SabkaVoteRepository(
         id = o.optString("id"),
         title = o.optString("title"),
         handle = o.optString("handle"),
+        age = o.optInt("age", 0),
+        city = o.optString("city"),
+        hometown = o.optString("hometown"),
+        jobRole = o.optString("jobRole"),
+        company = o.optString("company"),
+        photoKey = o.optString("photoKey"),
+        photoUrl = o.optString("photoUrl"),
+        verified = o.optBoolean("verified", false),
         description = o.optString("description"),
-        category = o.optString("category", "Ideas"),
-        avatarColor = o.optString("avatarColor", "saffron"),
+        category = o.optString("category", "People"),
+        avatarColor = o.optString("avatarColor", "indigo"),
         ownerId = o.optString("ownerId"),
         ownerName = o.optString("ownerName"),
         isPublic = o.optBoolean("isPublic", true),
