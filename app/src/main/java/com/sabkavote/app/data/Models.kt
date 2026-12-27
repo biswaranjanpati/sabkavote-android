@@ -110,8 +110,8 @@ data class MeStateResponse(
 )
 
 enum class AppViewMode(val label: String) {
-    DECK("Swipe"),
-    GRID("Explore"),
+    FEED("Feed"),
+    GRID("Directory"),
 }
 
 enum class PageFilterTab(val label: String) {

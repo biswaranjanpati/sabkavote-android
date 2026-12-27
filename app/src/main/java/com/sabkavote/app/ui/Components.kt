@@ -1,14 +1,11 @@
 package com.sabkavote.app.ui
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,49 +15,38 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Public
-import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SubdirectoryArrowRight
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sabkavote.app.data.VotePage
@@ -69,8 +55,6 @@ import com.sabkavote.app.data.formatCount
 import com.sabkavote.app.data.getInitials
 import com.sabkavote.app.data.portraitDrawableFor
 import com.sabkavote.app.ui.theme.AstryxTokens
-import kotlinx.coroutines.launch
-import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @Composable
@@ -95,7 +79,7 @@ fun ProfilePortrait(
             Text(
                 text = getInitials(page.title),
                 color = Color.White,
-                fontSize = 64.sp,
+                fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold,
             )
         }
@@ -105,6 +89,7 @@ fun ProfilePortrait(
 @Composable
 fun AvatarBadge(page: VotePage, size: Dp = 44.dp) {
     val drawableRes = portraitDrawableFor(page.photoKey)
+    val shape = RoundedCornerShape(size * 0.28f)
     if (drawableRes != null) {
         Image(
             painter = painterResource(id = drawableRes),
@@ -112,15 +97,15 @@ fun AvatarBadge(page: VotePage, size: Dp = 44.dp) {
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .size(size)
-                .clip(CircleShape)
-                .border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape),
+                .clip(shape)
+                .border(1.dp, Color.White.copy(alpha = 0.18f), shape),
         )
     } else {
         val (c1, c2) = avatarGradientFor(page.avatarColor)
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(CircleShape)
+                .clip(shape)
                 .background(Brush.linearGradient(listOf(c1, c2))),
             contentAlignment = Alignment.Center,
         ) {
@@ -134,419 +119,365 @@ fun AvatarBadge(page: VotePage, size: Dp = 44.dp) {
     }
 }
 
+/**
+ * Meta Astryx Public Ballot Dossier Card.
+ * Built for identity verification & public reputation voting (no dating/swipe metaphors).
+ */
 @Composable
-fun PehchaanSwipeDeck(
-    current: VotePage,
-    next: VotePage?,
-    myVote: Int,
-    onSwipeVote: (VotePage, Int) -> Unit,
-    onOpenDetail: (VotePage) -> Unit,
-    onOpenUrl: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val swipeThresholdPx = with(density) { 110.dp.toPx() }
-    val flyDistancePx = with(density) { 520.dp.toPx() }
-
-    val offsetX = remember(current.id) { Animatable(0f) }
-    val offsetY = remember(current.id) { Animatable(0f) }
-
-    LaunchedEffect(current.id) {
-        offsetX.snapTo(0f)
-        offsetY.snapTo(0f)
-    }
-
-    val dragProgress = (offsetX.value / swipeThresholdPx).coerceIn(-1f, 1f)
-    val likeAlpha = dragProgress.coerceAtLeast(0f)
-    val dislikeAlpha = (-dragProgress).coerceAtLeast(0f)
-    val nextCardScale = 0.94f + 0.06f * abs(dragProgress)
-
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        // Behind card for true Tinder stack depth
-        if (next != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = nextCardScale
-                        scaleY = nextCardScale
-                        translationY = (1f - abs(dragProgress)) * 18f
-                        alpha = 0.72f + 0.28f * abs(dragProgress)
-                    },
-            ) {
-                PehchaanCardContent(
-                    page = next,
-                    myVote = 0,
-                    likeStampAlpha = 0f,
-                    dislikeStampAlpha = 0f,
-                    onOpenDetail = {},
-                    onOpenUrl = {},
-                )
-            }
-        }
-
-        // Foreground interactive card
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .offset { IntOffset(offsetX.value.roundToInt(), offsetY.value.roundToInt()) }
-                .graphicsLayer {
-                    rotationZ = offsetX.value / 28f
-                }
-                .pointerInput(current.id) {
-                    detectDragGestures(
-                        onDragEnd = {
-                            scope.launch {
-                                when {
-                                    offsetX.value > swipeThresholdPx -> {
-                                        offsetX.animateTo(flyDistancePx, tween(210))
-                                        onSwipeVote(current, 1)
-                                    }
-                                    offsetX.value < -swipeThresholdPx -> {
-                                        offsetX.animateTo(-flyDistancePx, tween(210))
-                                        onSwipeVote(current, -1)
-                                    }
-                                    else -> {
-                                        launch { offsetX.animateTo(0f, spring(dampingRatio = 0.7f)) }
-                                        launch { offsetY.animateTo(0f, spring(dampingRatio = 0.7f)) }
-                                    }
-                                }
-                            }
-                        },
-                        onDragCancel = {
-                            scope.launch {
-                                launch { offsetX.animateTo(0f, spring()) }
-                                launch { offsetY.animateTo(0f, spring()) }
-                            }
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            scope.launch {
-                                offsetX.snapTo(offsetX.value + dragAmount.x)
-                                offsetY.snapTo(offsetY.value + dragAmount.y * 0.35f)
-                            }
-                        },
-                    )
-                },
-        ) {
-            PehchaanCardContent(
-                page = current,
-                myVote = myVote,
-                likeStampAlpha = likeAlpha,
-                dislikeStampAlpha = dislikeAlpha,
-                onOpenDetail = { onOpenDetail(current) },
-                onOpenUrl = onOpenUrl,
-            )
-        }
-    }
-}
-
-@Composable
-private fun PehchaanCardContent(
+fun PehchaanBallotCard(
     page: VotePage,
     myVote: Int,
-    likeStampAlpha: Float,
-    dislikeStampAlpha: Float,
+    isMine: Boolean,
+    isBusy: Boolean,
     onOpenDetail: () -> Unit,
+    onOpenOrigin: (String) -> Unit,
+    onVote: (Int) -> Unit,
     onOpenUrl: (String) -> Unit,
+    onShare: () -> Unit,
 ) {
     val total = page.likes + page.dislikes
-    val likePct = if (total == 0) 50 else ((page.likes.toFloat() / total) * 100).roundToInt()
+    val likePct = if (total == 0) 50 else ((page.likes.toFloat() / total) * 100f).roundToInt()
+    val dislikePct = 100 - likePct
+    val likeRatio = if (total == 0) 0.5f else page.likes.toFloat() / total.toFloat()
+
+    val borderColor = when {
+        isMine -> AstryxTokens.Accent.copy(alpha = 0.55f)
+        page.isAutoVoterPage -> Color(0xFF818CF8).copy(alpha = 0.30f)
+        else -> AstryxTokens.HairlineDark
+    }
 
     Surface(
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .clickable { onOpenDetail() },
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(20.dp),
         color = AstryxTokens.SurfaceDark,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, borderColor),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            // Full-bleed human portrait photo
-            ProfilePortrait(page = page, modifier = Modifier.fillMaxSize())
-
-            // Top subtle readability scrim
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(100.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.6f), Color.Transparent)
-                        )
-                    )
-            )
-
-            // Bottom editorial Astryx scrim
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(310.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                Color.Transparent,
-                                Color(0xCC0A0B0E),
-                                Color(0xFA0A0B0E),
-                            )
-                        )
-                    )
-            )
-
-            // Top floating Astryx pill strip
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // 1. Identity Header: Square editorial portrait + Name + Job + Home + Trust Score
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    color = Color.Black.copy(alpha = 0.58f),
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
+                AvatarBadge(page = page, size = 68.dp)
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(7.dp)
-                                .clip(CircleShape)
-                                .background(if (likePct >= 50) AstryxTokens.Like else AstryxTokens.Dislike)
-                        )
                         Text(
-                            text = if (total == 0) "Naya Profile" else "$likePct% Pasand",
-                            color = Color.White,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = page.title,
+                            color = AstryxTokens.TextPrimaryDark,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
                         )
-                    }
-                }
-
-                if (page.isAutoVoterPage) {
-                    Surface(
-                        color = AstryxTokens.Accent.copy(alpha = 0.88f),
-                        shape = CircleShape,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
+                        if (page.verified) {
                             Icon(
-                                Icons.Rounded.Bolt,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Text(
-                                text = "Auto-Voter",
-                                color = Color.White,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                imageVector = Icons.Rounded.Verified,
+                                contentDescription = "Verified Identity",
+                                tint = AstryxTokens.VerifyBlue,
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
-                } else if (page.spawnedPages > 0) {
-                    Surface(
-                        color = Color.Black.copy(alpha = 0.58f),
-                        shape = CircleShape,
-                        border = BorderStroke(1.dp, AstryxTokens.Like.copy(alpha = 0.65f)),
-                    ) {
-                        Text(
-                            text = "+${page.spawnedPages} page spawned",
-                            color = AstryxTokens.Like,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        )
-                    }
-                }
-            }
 
-            // Drag Stamps (Tinder style!)
-            if (likeStampAlpha > 0.05f) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(start = 24.dp, top = 76.dp)
-                        .rotate(-14f)
-                        .alpha(likeStampAlpha),
-                    color = AstryxTokens.Like.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(3.dp, AstryxTokens.Like),
-                ) {
                     Text(
-                        text = "PASAND",
-                        color = AstryxTokens.Like,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
-            }
-
-            if (dislikeStampAlpha > 0.05f) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(end = 24.dp, top = 76.dp)
-                        .rotate(14f)
-                        .alpha(dislikeStampAlpha),
-                    color = AstryxTokens.Dislike.copy(alpha = 0.16f),
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(3.dp, AstryxTokens.Dislike),
-                ) {
-                    Text(
-                        text = "NA PASAND",
-                        color = AstryxTokens.Dislike,
-                        fontSize = 24.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
-                }
-            }
-
-            // Bottom Human Identity (Pehchaan) Overlay
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                // Name + Age + Verified badge
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Text(
-                        text = page.displayHeadline,
-                        color = Color.White,
-                        fontSize = 27.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = "@${page.handle} · ${page.category}",
+                        color = AstryxTokens.TextSecondaryDark,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
                     )
-                    if (page.verified) {
-                        Icon(
-                            imageVector = Icons.Rounded.Verified,
-                            contentDescription = "Verified Identity",
-                            tint = AstryxTokens.VerifyBlue,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
 
-                // Handle + origin chain
-                Text(
-                    text = if (page.isAutoVoterPage && page.originPageTitle.isNotBlank()) {
-                        "@${page.handle} · Voted on ${page.originPageTitle}"
-                    } else {
-                        "@${page.handle} · ${page.category}"
-                    },
-                    color = Color.White.copy(alpha = 0.72f),
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                // Ghar (Home / City) & Job Profile
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(top = 2.dp),
                     ) {
                         Icon(
                             Icons.Rounded.Work,
                             contentDescription = "Job",
                             tint = AstryxTokens.VerifyBlue,
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = page.jobDisplay,
-                            color = Color.White.copy(alpha = 0.94f),
-                            fontSize = 14.sp,
+                            color = Color.White.copy(alpha = 0.92f),
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         Icon(
                             Icons.Rounded.Home,
                             contentDescription = "Home",
                             tint = Color(0xFFFCD34D),
-                            modifier = Modifier.size(16.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                         Text(
                             text = if (page.hometown.isNotBlank() && page.hometown != page.homeDisplay) {
-                                "${page.homeDisplay} · Home: ${page.hometown.substringBefore(",")}"
+                                "${page.homeDisplay} · Ghar: ${page.hometown.substringBefore(",")}"
                             } else {
                                 page.homeDisplay
                             },
-                            color = Color.White.copy(alpha = 0.88f),
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            color = AstryxTokens.TextSecondaryDark,
+                            fontSize = 12.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
                 }
 
-                // 1-Tap Public Identity Verification Links (Google, Facebook, LinkedIn, Insta)
-                Row(
-                    modifier = Modifier.padding(top = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                // Public Trust / Approval Index badge
+                Surface(
+                    color = if (total == 0) AstryxTokens.SurfaceElevatedDark
+                    else if (likePct >= 50) AstryxTokens.LikeSoft else AstryxTokens.DislikeSoft,
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(
+                        1.dp,
+                        if (total == 0) AstryxTokens.HairlineDark
+                        else if (likePct >= 50) AstryxTokens.Like.copy(alpha = 0.4f)
+                        else AstryxTokens.Dislike.copy(alpha = 0.4f),
+                    ),
                 ) {
-                    VerifyChip("Google") { onOpenUrl(page.googleSearchUrl) }
-                    VerifyChip("Facebook") { onOpenUrl(page.facebookSearchUrl) }
-                    VerifyChip("LinkedIn") { onOpenUrl(page.linkedinSearchUrl) }
-                    VerifyChip("Insta") { onOpenUrl(page.instagramSearchUrl) }
+                    Column(
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Text(
+                            text = if (total == 0) "—" else "$likePct%",
+                            color = if (total == 0) AstryxTokens.TextSecondaryDark
+                            else if (likePct >= 50) AstryxTokens.Like else AstryxTokens.Dislike,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                        )
+                        Text(
+                            text = "Score",
+                            color = AstryxTokens.TextSecondaryDark,
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
+            }
 
-                // Sleek sentiment ratio strip
-                val likeRatio = if (total == 0) 0.5f else page.likes.toFloat() / total.toFloat()
+            // 2. Viral Auto-Voter Chain Badge (shows the recursive concept instantly!)
+            if (page.isAutoVoterPage || isMine || page.spawnedPages > 0) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                ) {
+                    if (page.isAutoVoterPage) {
+                        Surface(
+                            color = AstryxTokens.AccentSoft,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, AstryxTokens.Accent.copy(alpha = 0.35f)),
+                            modifier = Modifier.clickable(enabled = page.originPageId.isNotBlank()) {
+                                onOpenOrigin(page.originPageId)
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.SubdirectoryArrowRight,
+                                    contentDescription = null,
+                                    tint = Color(0xFFA5B4FC),
+                                    modifier = Modifier.size(13.dp),
+                                )
+                                Text(
+                                    text = if (page.originPageTitle.isNotBlank()) {
+                                        "Auto-page · voted on ${page.originPageTitle}"
+                                    } else {
+                                        "Auto-Voter Page"
+                                    },
+                                    color = Color(0xFFC7D2FE),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    if (page.spawnedPages > 0) {
+                        Surface(
+                            color = AstryxTokens.SurfaceElevatedDark,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, AstryxTokens.Like.copy(alpha = 0.3f)),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Bolt,
+                                    contentDescription = null,
+                                    tint = AstryxTokens.Like,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = "+${page.spawnedPages} voter page${if (page.spawnedPages > 1) "s" else ""}",
+                                    color = AstryxTokens.Like,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
+                        }
+                    }
+                    if (isMine) {
+                        Surface(
+                            color = AstryxTokens.AccentSoft,
+                            shape = RoundedCornerShape(8.dp),
+                        ) {
+                            Text(
+                                text = "Aapka Page",
+                                color = Color(0xFFE0E7FF),
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 3. Bio / Statement
+            Text(
+                text = page.description,
+                color = Color.White.copy(alpha = 0.84f),
+                fontSize = 13.5.sp,
+                lineHeight = 19.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // 4. Public Footprint / Verification Strip
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Verify:",
+                    color = AstryxTokens.TextSecondaryDark,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                FootprintChip("Google") { onOpenUrl(page.googleSearchUrl) }
+                FootprintChip("Facebook") { onOpenUrl(page.facebookSearchUrl) }
+                FootprintChip("LinkedIn") { onOpenUrl(page.linkedinSearchUrl) }
+                FootprintChip("Instagram") { onOpenUrl(page.instagramSearchUrl) }
+            }
+
+            HorizontalDivider(color = AstryxTokens.HairlineDark)
+
+            // 5. Public Ballot Ratio Bar + Crisp Counts
+            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = if (total == 0) "No votes yet" else "$likePct% Pasand · ${formatCount(page.likes)}",
+                        color = AstryxTokens.Like,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        text = if (total == 0) "Pehla vote dalo" else "$dislikePct% Na Pasand · ${formatCount(page.dislikes)}",
+                        color = AstryxTokens.Dislike,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .height(5.dp)
+                        .height(6.dp)
                         .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.16f)),
+                        .background(AstryxTokens.SurfaceElevatedDark),
                 ) {
                     Box(
                         modifier = Modifier
                             .weight(likeRatio.coerceAtLeast(0.02f))
-                            .height(5.dp)
+                            .height(6.dp)
                             .background(AstryxTokens.Like)
                     )
                     Box(
                         modifier = Modifier
                             .weight((1f - likeRatio).coerceAtLeast(0.02f))
-                            .height(5.dp)
+                            .height(6.dp)
                             .background(AstryxTokens.Dislike)
                     )
                 }
+            }
 
-                if (myVote != 0) {
-                    Text(
-                        text = if (myVote == 1) "✓ Aapne Pasand kiya" else "✕ Aapne Na Pasand kiya",
-                        color = if (myVote == 1) AstryxTokens.Like else AstryxTokens.Dislike,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
+            // 6. Tactile Ballot Action Buttons (Like + Dislike with LIVE counts + Share)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                BallotButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.ThumbUp,
+                    label = "Pasand",
+                    count = formatCount(page.likes),
+                    active = myVote == 1,
+                    enabled = !isBusy,
+                    accent = AstryxTokens.Like,
+                    softBg = AstryxTokens.LikeSoft,
+                    onClick = { onVote(1) },
+                )
+
+                BallotButton(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.ThumbDown,
+                    label = "Na Pasand",
+                    count = formatCount(page.dislikes),
+                    active = myVote == -1,
+                    enabled = !isBusy,
+                    accent = AstryxTokens.Dislike,
+                    softBg = AstryxTokens.DislikeSoft,
+                    onClick = { onVote(-1) },
+                )
+
+                Surface(
+                    onClick = onShare,
+                    modifier = Modifier.size(44.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = AstryxTokens.SurfaceElevatedDark,
+                    border = BorderStroke(1.dp, AstryxTokens.HairlineStrongDark),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Rounded.Share,
+                            contentDescription = "Share profile",
+                            tint = AstryxTokens.TextSecondaryDark,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
                 }
             }
         }
@@ -554,238 +485,152 @@ private fun PehchaanCardContent(
 }
 
 @Composable
-private fun VerifyChip(
+private fun BallotButton(
+    modifier: Modifier = Modifier,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    count: String,
+    active: Boolean,
+    enabled: Boolean,
+    accent: Color,
+    softBg: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(44.dp),
+        shape = RoundedCornerShape(12.dp),
+        color = if (active) accent else softBg,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (active) accent else accent.copy(alpha = 0.35f),
+        ),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (active) Color.White else accent,
+                modifier = Modifier.size(16.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+            Text(
+                text = label,
+                color = if (active) Color.White else accent,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+            Spacer(Modifier.width(5.dp))
+            Surface(
+                color = if (active) Color.Black.copy(alpha = 0.2f) else accent.copy(alpha = 0.16f),
+                shape = CircleShape,
+            ) {
+                Text(
+                    text = count,
+                    color = if (active) Color.White else accent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FootprintChip(
     label: String,
     onClick: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
-        color = Color.White.copy(alpha = 0.12f),
-        shape = CircleShape,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+        color = AstryxTokens.SurfaceElevatedDark,
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(1.dp, AstryxTokens.HairlineDark),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Icon(
-                Icons.Rounded.Public,
-                contentDescription = null,
-                tint = Color.White.copy(alpha = 0.9f),
-                modifier = Modifier.size(11.dp),
-            )
             Text(
                 text = label,
-                color = Color.White,
+                color = Color.White.copy(alpha = 0.9f),
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Icon(
+                Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = null,
+                tint = AstryxTokens.VerifyBlue,
+                modifier = Modifier.size(11.dp),
             )
         }
     }
 }
 
-// Big tactile bottom dock with LIVE Like & Dislike COUNTS right below the Tinder card!
+/**
+ * Compact Astryx Directory Grid Card (square portrait + reputation metrics).
+ */
 @Composable
-fun BottomVoteDock(
-    page: VotePage,
-    myVote: Int,
-    onRewind: () -> Unit,
-    onDislike: () -> Unit,
-    onInfo: () -> Unit,
-    onLike: () -> Unit,
-    onShare: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.Top,
-    ) {
-        SmallDockButton(
-            icon = Icons.Rounded.Replay,
-            label = "Back",
-            tint = Color(0xFFFBBF24),
-            onClick = onRewind,
-        )
-
-        BigVoteButton(
-            icon = Icons.Rounded.ThumbDown,
-            label = "Dislike",
-            countText = formatCount(page.dislikes),
-            active = myVote == -1,
-            accent = AstryxTokens.Dislike,
-            onClick = onDislike,
-        )
-
-        SmallDockButton(
-            icon = Icons.Rounded.Info,
-            label = "Pehchaan",
-            tint = AstryxTokens.VerifyBlue,
-            onClick = onInfo,
-        )
-
-        BigVoteButton(
-            icon = Icons.Rounded.ThumbUp,
-            label = "Like",
-            countText = formatCount(page.likes),
-            active = myVote == 1,
-            accent = AstryxTokens.Like,
-            onClick = onLike,
-        )
-
-        SmallDockButton(
-            icon = Icons.Rounded.Share,
-            label = "Share",
-            tint = AstryxTokens.Accent,
-            onClick = onShare,
-        )
-    }
-}
-
-@Composable
-private fun BigVoteButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    countText: String,
-    active: Boolean,
-    accent: Color,
-    onClick: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.size(64.dp),
-            shape = CircleShape,
-            color = if (active) accent else AstryxTokens.SurfaceElevatedDark,
-            border = BorderStroke(
-                width = if (active) 0.dp else 1.8.dp,
-                color = if (active) accent else accent.copy(alpha = 0.65f),
-            ),
-            shadowElevation = 6.dp,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = "$label ($countText)",
-                    tint = if (active) Color.White else accent,
-                    modifier = Modifier.size(28.dp),
-                )
-            }
-        }
-        Surface(
-            color = accent.copy(alpha = 0.16f),
-            shape = CircleShape,
-        ) {
-            Text(
-                text = countText,
-                color = accent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SmallDockButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        modifier = Modifier.padding(top = 10.dp),
-    ) {
-        Surface(
-            onClick = onClick,
-            modifier = Modifier.size(44.dp),
-            shape = CircleShape,
-            color = AstryxTokens.SurfaceElevatedDark,
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
-            }
-        }
-        Text(
-            text = label,
-            color = AstryxTokens.TextSecondaryDark,
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-}
-
-// Sleek 2-column Astryx Explore Grid Card
-@Composable
-fun AstryxGridCard(
+fun AstryxDirectoryCard(
     page: VotePage,
     onClick: () -> Unit,
 ) {
     val total = page.likes + page.dislikes
-    val likePct = if (total == 0) 50 else ((page.likes.toFloat() / total) * 100).roundToInt()
+    val likePct = if (total == 0) 50 else ((page.likes.toFloat() / total) * 100f).roundToInt()
 
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(248.dp)
             .clickable { onClick() },
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = AstryxTokens.SurfaceDark,
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f)),
+        border = BorderStroke(1.dp, AstryxTokens.HairlineDark),
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            ProfilePortrait(page = page, modifier = Modifier.fillMaxSize())
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(130.dp)
-                    .align(Alignment.BottomCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.Transparent, Color(0xEC0A0B0E))
-                        )
-                    )
-            )
-            // Top badge
-            Surface(
-                color = if (page.isAutoVoterPage) AstryxTokens.Accent.copy(alpha = 0.9f) else Color.Black.copy(alpha = 0.6f),
-                shape = CircleShape,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(8.dp),
+                    .height(140.dp)
+                    .clip(RoundedCornerShape(12.dp)),
             ) {
-                Text(
-                    text = if (page.isAutoVoterPage) "Auto" else "$likePct%",
-                    color = Color.White,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-                )
+                ProfilePortrait(page = page, modifier = Modifier.fillMaxSize())
+                Surface(
+                    color = if (page.isAutoVoterPage) AstryxTokens.Accent else Color.Black.copy(alpha = 0.68f),
+                    shape = RoundedCornerShape(8.dp),
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(6.dp),
+                ) {
+                    Text(
+                        text = if (page.isAutoVoterPage) "Auto" else "$likePct%",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
             }
 
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = page.displayHeadline,
+                        text = page.title,
                         color = Color.White,
-                        fontSize = 14.sp,
+                        fontSize = 13.5.sp,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -796,29 +641,36 @@ fun AstryxGridCard(
                     }
                 }
                 Text(
-                    text = page.homeDisplay.substringBefore(","),
-                    color = Color.White.copy(alpha = 0.72f),
+                    text = page.jobRole.ifBlank { page.category },
+                    color = AstryxTokens.TextSecondaryDark,
                     fontSize = 11.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    Text(
-                        text = "👍 ${formatCount(page.likes)}",
-                        color = AstryxTokens.Like,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = "👎 ${formatCount(page.dislikes)}",
-                        color = AstryxTokens.Dislike,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
+                Text(
+                    text = page.homeDisplay.substringBefore(","),
+                    color = Color(0xFFFCD34D).copy(alpha = 0.9f),
+                    fontSize = 10.5.sp,
+                    maxLines = 1,
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "👍 ${formatCount(page.likes)}",
+                    color = AstryxTokens.Like,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = "👎 ${formatCount(page.dislikes)}",
+                    color = AstryxTokens.Dislike,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }

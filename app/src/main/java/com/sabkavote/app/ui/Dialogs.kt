@@ -24,8 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.ThumbDown
 import androidx.compose.material.icons.rounded.ThumbUp
@@ -539,7 +539,7 @@ private fun VerifyLinkButton(
         ) {
             Text(label, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.width(4.dp))
-            Icon(Icons.Rounded.OpenInNew, contentDescription = null, tint = AstryxTokens.VerifyBlue, modifier = Modifier.size(13.dp))
+            Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, tint = AstryxTokens.VerifyBlue, modifier = Modifier.size(13.dp))
         }
     }
 }

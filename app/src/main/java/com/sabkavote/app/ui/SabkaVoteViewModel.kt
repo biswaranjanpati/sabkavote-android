@@ -192,7 +192,7 @@ private val PREVIEW_SEED = listOf(
 
 data class SabkaVoteUiState(
     val user: FirebaseUser? = null,
-    val viewMode: AppViewMode = AppViewMode.DECK,
+    val viewMode: AppViewMode = AppViewMode.FEED,
     val pages: List<VotePage> = PREVIEW_SEED,
     val stats: PlatformStats = PlatformStats(
         totalPages = PREVIEW_SEED.size,
@@ -348,8 +348,8 @@ class SabkaVoteViewModel(
     fun jumpToCardInDeck(pageId: String) {
         _state.update { st ->
             val idx = st.pages.indexOfFirst { it.id == pageId }
-            if (idx >= 0) st.copy(deckIndex = idx, viewMode = AppViewMode.DECK, detailPageId = null)
-            else st.copy(viewMode = AppViewMode.DECK, detailPageId = null)
+            if (idx >= 0) st.copy(deckIndex = idx, viewMode = AppViewMode.FEED, detailPageId = null)
+            else st.copy(viewMode = AppViewMode.FEED, detailPageId = null)
         }
     }
 
@@ -574,7 +574,7 @@ class SabkaVoteViewModel(
                     st.copy(
                         pages = nextList,
                         deckIndex = 0,
-                        viewMode = AppViewMode.DECK,
+                        viewMode = AppViewMode.FEED,
                         showCreateDialog = false,
                         editingPage = null,
                         formSubmitting = false,

@@ -2,7 +2,6 @@ package com.sabkavote.app.ui
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,14 +11,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -30,11 +29,10 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Style
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -87,7 +85,7 @@ fun SabkaVoteApp(
                 .padding(innerPadding)
                 .background(AstryxTokens.CanvasDark),
         ) {
-            // Ultra-clean Meta Astryx top bar
+            // Minimal Meta Astryx top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -116,7 +114,7 @@ fun SabkaVoteApp(
                             fontWeight = FontWeight.ExtraBold,
                         )
                         Text(
-                            text = "${formatCount(state.stats.totalPages)} pages · ${formatCount(state.stats.totalVotes)} votes",
+                            text = "Public Identity & Vote Index",
                             color = AstryxTokens.TextSecondaryDark,
                             fontSize = 10.5.sp,
                             fontWeight = FontWeight.Medium,
@@ -124,18 +122,18 @@ fun SabkaVoteApp(
                     }
                 }
 
-                // Segmented Swipe / Explore toggle
+                // Segmented Feed / Directory switcher
                 Surface(
                     color = AstryxTokens.SurfaceElevatedDark,
                     shape = CircleShape,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
+                    border = BorderStroke(1.dp, AstryxTokens.HairlineDark),
                 ) {
                     Row(modifier = Modifier.padding(3.dp)) {
                         ModePill(
-                            active = state.viewMode == AppViewMode.DECK,
-                            icon = Icons.Rounded.Style,
-                            label = "Swipe",
-                        ) { viewModel.setViewMode(AppViewMode.DECK) }
+                            active = state.viewMode == AppViewMode.FEED,
+                            icon = Icons.Rounded.ViewAgenda,
+                            label = "Feed",
+                        ) { viewModel.setViewMode(AppViewMode.FEED) }
                         ModePill(
                             active = state.viewMode == AppViewMode.GRID,
                             icon = Icons.Rounded.GridView,
@@ -144,7 +142,7 @@ fun SabkaVoteApp(
                     }
                 }
 
-                // Right actions: Create (+) & Account
+                // Create + Account
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Surface(
                         onClick = { viewModel.openCreateDialog(null) },
@@ -158,10 +156,7 @@ fun SabkaVoteApp(
                     }
                     Spacer(Modifier.width(4.dp))
                     if (state.user != null) {
-                        IconButton(
-                            onClick = { viewModel.signOut() },
-                            modifier = Modifier.size(34.dp),
-                        ) {
+                        IconButton(onClick = { viewModel.signOut() }, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.AutoMirrored.Rounded.Logout,
                                 contentDescription = "Sign out",
@@ -170,10 +165,7 @@ fun SabkaVoteApp(
                             )
                         }
                     } else {
-                        IconButton(
-                            onClick = onSignInClick,
-                            modifier = Modifier.size(34.dp),
-                        ) {
+                        IconButton(onClick = onSignInClick, modifier = Modifier.size(34.dp)) {
                             Icon(
                                 Icons.Rounded.Person,
                                 contentDescription = "Sign in",
@@ -185,134 +177,152 @@ fun SabkaVoteApp(
                 }
             }
 
-            // Optional compact Auto-Voter identity pill banner
-            if (state.myVoterPage != null) {
-                val mine = state.myVoterPage!!
+            // Shared Astryx Search + Filter Strip
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // Compact live stats bar
                 Surface(
-                    onClick = { viewModel.openDetail(mine.id) },
-                    color = AstryxTokens.AccentSoft,
-                    shape = CircleShape,
-                    border = BorderStroke(1.dp, AstryxTokens.Accent.copy(alpha = 0.4f)),
-                    modifier = Modifier
-                        .padding(horizontal = 14.dp)
-                        .padding(bottom = 6.dp)
-                        .align(Alignment.CenterHorizontally),
+                    color = AstryxTokens.SurfaceDark,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, AstryxTokens.HairlineDark),
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AstryxTokens.Accent, modifier = Modifier.size(14.dp))
-                        Text(
-                            text = "Aapka Page: @${mine.handle} · ${formatCount(mine.likes)} 👍",
-                            color = Color(0xFFD9DDFF),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
+                        MiniStat(formatCount(state.stats.totalPages), "Pages", Color.White)
+                        MiniStat(formatCount(state.stats.autoVoterPages), "Auto-Voters", Color(0xFFA5B4FC))
+                        MiniStat(formatCount(state.stats.totalVotes), "Total Votes", AstryxTokens.Like)
+                    }
+                }
+
+                // My auto-voter page pill when signed in & generated
+                if (state.myVoterPage != null) {
+                    val mine = state.myVoterPage!!
+                    Surface(
+                        onClick = { viewModel.openDetail(mine.id) },
+                        color = AstryxTokens.AccentSoft,
+                        shape = RoundedCornerShape(12.dp),
+                        border = BorderStroke(1.dp, AstryxTokens.Accent.copy(alpha = 0.38f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = AstryxTokens.Accent, modifier = Modifier.size(15.dp))
+                                Text(
+                                    text = "Aapka Auto-Page: @${mine.handle}",
+                                    color = Color(0xFFE0E7FF),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                            Text(
+                                text = "👍 ${formatCount(mine.likes)} · 👎 ${formatCount(mine.dislikes)}",
+                                color = AstryxTokens.TextSecondaryDark,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = state.searchQuery,
+                    onValueChange = { viewModel.updateSearch(it) },
+                    placeholder = { Text("Naam, job, ghar ya @handle search karo...") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    PageFilterTab.entries.forEach { tab ->
+                        if (tab == PageFilterTab.MINE && state.user == null) return@forEach
+                        FilterChip(
+                            selected = state.selectedTab == tab,
+                            onClick = { viewModel.selectTab(tab) },
+                            label = {
+                                Text(if (tab == PageFilterTab.MINE) "${tab.label} (${state.myPagesCount})" else tab.label)
+                            },
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                    PageSortOption.entries.forEach { opt ->
+                        FilterChip(
+                            selected = state.selectedSort == opt,
+                            onClick = { viewModel.selectSort(opt) },
+                            label = { Text(opt.label) },
                         )
                     }
                 }
             }
 
-            // Main View Switcher
-            if (state.viewMode == AppViewMode.DECK) {
-                val current = state.currentDeckCard
-                val next = state.nextDeckCard
-
-                if (current != null) {
-                    // Tinder-style swipe deck takes the full stage!
-                    PehchaanSwipeDeck(
-                        current = current,
-                        next = next,
-                        myVote = state.myVotes[current.id] ?: 0,
-                        onSwipeVote = { page, value ->
-                            viewModel.voteAndAdvance(page, value, advanceDeckAfter = true, onNeedSignIn = onSignInClick)
-                        },
-                        onOpenDetail = { viewModel.openDetail(it.id) },
-                        onOpenUrl = onOpenUrl,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 4.dp),
-                    )
-
-                    Spacer(Modifier.height(6.dp))
-
-                    // Big Like & Dislike action bar with LIVE COUNTS right underneath
-                    BottomVoteDock(
-                        page = current,
-                        myVote = state.myVotes[current.id] ?: 0,
-                        onRewind = { viewModel.rewindCard() },
-                        onDislike = {
-                            viewModel.voteAndAdvance(current, -1, advanceDeckAfter = true, onNeedSignIn = onSignInClick)
-                        },
-                        onInfo = { viewModel.openDetail(current.id) },
-                        onLike = {
-                            viewModel.voteAndAdvance(current, 1, advanceDeckAfter = true, onNeedSignIn = onSignInClick)
-                        },
-                        onShare = { onSharePage(current.id, current.title) },
-                    )
-
-                    Spacer(Modifier.height(6.dp))
+            // Main View: Public Ballot Feed (default) vs Directory Grid
+            val list = state.filteredPages
+            if (state.viewMode == AppViewMode.FEED) {
+                LazyColumn(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    items(list, key = { it.id }) { page ->
+                        PehchaanBallotCard(
+                            page = page,
+                            myVote = state.myVotes[page.id] ?: 0,
+                            isMine = state.user != null && page.ownerId == state.user?.uid,
+                            isBusy = state.votingIds.contains(page.id),
+                            onOpenDetail = { viewModel.openDetail(page.id) },
+                            onOpenOrigin = { originId -> viewModel.openDetail(originId) },
+                            onVote = { value ->
+                                viewModel.voteAndAdvance(
+                                    page,
+                                    value,
+                                    advanceDeckAfter = false,
+                                    onNeedSignIn = onSignInClick,
+                                )
+                            },
+                            onOpenUrl = onOpenUrl,
+                            onShare = { onSharePage(page.id, page.title) },
+                        )
+                    }
                 }
             } else {
-                // Clean 2-column Astryx Explore Grid
-                Column(
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp),
+                    contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedTextField(
-                        value = state.searchQuery,
-                        onValueChange = { viewModel.updateSearch(it) },
-                        placeholder = { Text("Naam, shehar, job ya @handle search karo...") },
-                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                        singleLine = true,
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-
-                    Row(
-                        modifier = Modifier.horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        PageFilterTab.entries.forEach { tab ->
-                            if (tab == PageFilterTab.MINE && state.user == null) return@forEach
-                            FilterChip(
-                                selected = state.selectedTab == tab,
-                                onClick = { viewModel.selectTab(tab) },
-                                label = {
-                                    Text(
-                                        if (tab == PageFilterTab.MINE) "${tab.label} (${state.myPagesCount})" else tab.label
-                                    )
-                                },
-                            )
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        PageSortOption.entries.forEach { opt ->
-                            FilterChip(
-                                selected = state.selectedSort == opt,
-                                onClick = { viewModel.selectSort(opt) },
-                                label = { Text(opt.label) },
-                            )
-                        }
-                    }
-
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
-                        contentPadding = PaddingValues(bottom = 18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f),
-                    ) {
-                        items(state.filteredPages, key = { it.id }) { page ->
-                            AstryxGridCard(
-                                page = page,
-                                onClick = { viewModel.jumpToCardInDeck(page.id) },
-                            )
-                        }
+                    items(list, key = { it.id }) { page ->
+                        AstryxDirectoryCard(
+                            page = page,
+                            onClick = { viewModel.openDetail(page.id) },
+                        )
                     }
                 }
             }
@@ -369,6 +379,17 @@ fun SabkaVoteApp(
                 viewModel.openCreateDialog(celebrate)
             },
         )
+    }
+}
+
+@Composable
+private fun MiniStat(value: String, label: String, color: Color) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Text(value, color = color, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+        Text(label, color = AstryxTokens.TextSecondaryDark, fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
 }
 
