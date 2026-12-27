@@ -29,12 +29,12 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            statusBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
+            navigationBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
         )
 
         setContent {
-            SabkaVoteTheme(darkTheme = true) {
+            SabkaVoteTheme {
                 SabkaVoteApp(
                     viewModel = viewModel,
                     onSignInClick = { startGoogleSignIn() },
@@ -66,21 +66,20 @@ class MainActivity : ComponentActivity() {
                 val googleCred = GoogleIdTokenCredential.createFrom(result.credential.data)
                 val firebaseCred = GoogleAuthProvider.getCredential(googleCred.idToken, null)
                 FirebaseAuth.getInstance().signInWithCredential(firebaseCred).await()
-                viewModel.showMessage("Signed in! Vote karo — aapka apna page auto-ban jayega.")
-            } catch (e: GetCredentialException) {
-                viewModel.showMessage("Sign-In cancel ya fail hua.")
+                viewModel.showMessage("Signed in! Vote to auto-create your page.")
+            } catch (_: GetCredentialException) {
+                viewModel.showMessage("Sign-In cancelled or unavailable.")
             } catch (_: Exception) {
-                viewModel.showMessage("Sign-In error. Dobara try karo.")
+                viewModel.showMessage("Sign-In failed. Please try again.")
             }
         }
     }
 
     private fun openExternalUrl(url: String) {
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
-            startActivity(intent)
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
         } catch (_: Exception) {
-            viewModel.showMessage("Browser open nahi ho paya.")
+            viewModel.showMessage("Could not open link.")
         }
     }
 
@@ -91,9 +90,9 @@ class MainActivity : ComponentActivity() {
             putExtra(Intent.EXTRA_SUBJECT, title)
             putExtra(
                 Intent.EXTRA_TEXT,
-                "SabkaVote pe \"$title\" ki pehchaan dekho aur Pasand/Na Pasand vote do! Vote dalte hi aapka apna page auto-ban jayega: $url"
+                "Check out $title on SabkaVote and cast your vote! Voting automatically creates your own profile page: $url"
             )
         }
-        startActivity(Intent.createChooser(sendIntent, "Share Pehchaan Card"))
+        startActivity(Intent.createChooser(sendIntent, "Share Profile"))
     }
 }
