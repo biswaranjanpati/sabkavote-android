@@ -1,0 +1,55 @@
+{
+  "project_info": {
+    "project_number": "48703994684",
+    "project_id": "notional-autumn-l4flp",
+    "storage_bucket": "notional-autumn-l4flp.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:48703994684:android:17c4c66408bf057f2afc39",
+        "android_client_info": {
+          "package_name": "com.sabkavote.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "48703994684-52akmrij1q3a67l687qt0mfeo7ljpuol.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sabkavote.app",
+            "certificate_hash": "f8115943e997803a3df8347d7b61e6c2de75b1e4"
+          }
+        },
+        {
+          "client_id": "48703994684-paaf0qc37d1eq7dn64585cfggbsiq4v6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.sabkavote.app",
+            "certificate_hash": "b9146477f2e8e9306e3a37a6186ae2c8c15fd42e"
+          }
+        },
+        {
+          "client_id": "48703994684-ng230imp4i72pob1h526t4g3pk504htf.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXPEES90h8SEAjTq9zPXJbHg_G0Y8XYVc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "48703994684-ng230imp4i72pob1h526t4g3pk504htf.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
