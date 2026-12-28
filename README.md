@@ -3,8 +3,8 @@
 **People. Profiles. Your Vote.** — Clean, airy light UI matching your exact reference design with all **8 screens** built natively in Kotlin + Jetpack Compose!
 
 ## Installable APK
-- **Direct Download**: [Download SabkaVote-4.0.0.apk](https://github.com/biswaranjanpati/sabkavote-android/raw/main/releases/SabkaVote-4.0.0.apk)
-- File: `releases/SabkaVote-4.0.0.apk` (Signed Release APK, APK Signature Scheme v2)
+- **Direct Download**: [Download SabkaVote-4.0.1.apk](https://github.com/biswaranjanpati/sabkavote-android/raw/main/releases/SabkaVote-4.0.1.apk)
+- File: `releases/SabkaVote-4.0.1.apk` (Signed Release APK, APK Signature Scheme v2)
 - Package: `com.sabkavote.app`
 - Min SDK: `26` (Android 8.0) · Target SDK: `35` (Android 15)
 
